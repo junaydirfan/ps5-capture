@@ -23,7 +23,9 @@ Any other arguments are passed to `mpv` (e.g. `ps5 --no-fs`). Press `q` to quit.
 ## Requirements
 
 - fish, `mpv`, `v4l-utils`, PipeWire (`pw-loopback`, `pactl`)
-- A capture card that does **MJPEG** at your resolution (YUYV is usually too slow at 1080p)
+- A capture card on **USB 3** that does raw **YUYV** at your resolution (most MS2130 cards do 1080p60).
+  On USB 2, use MJPEG instead: `set -Ux PS5_FORMAT mjpeg`
+- A Wayland desktop. `ps5` hands frames straight to the compositor (`--vo=dmabuf-wayland`)
 - Optional: `mangohud` for `--hud`
 - Optional: `lsfg-vk` 2.x and Lossless Scaling (Steam) for `ps5-fg`, plus `jq` and KDE's `kscreen-doctor` to read your refresh rate (without them it uses 2×). See below.
 
@@ -53,7 +55,7 @@ set -Ux PS5_FPS 60
 set -Ux PS5_SCREEN eDP-1
 
 # Optional, hybrid laptops: Vulkan device names from `vulkaninfo --summary`
-set -Ux PS5_GPU 'Intel(R) Graphics (RPL-S)'               # GPU wired to PS5_SCREEN
+set -Ux PS5_GPU 'Intel(R) Graphics (RPL-S)'               # GPU wired to PS5_SCREEN (--hud only)
 set -Ux PS5_FG_GPU 'NVIDIA GeForce RTX 4080 Laptop GPU'   # dGPU for frame generation
 ```
 
@@ -134,6 +136,14 @@ These numbers are from one setup (RTX 4080 laptop, 240 Hz panel), measured with 
 logs and `v4l2-ctl`. Treat them as a guide.
 
 - The capture card delivered a rock-steady 30.00 fps (±0.5 ms between frames).
+- **Raw YUYV straight to the compositor (default since 2026-11-29).** The card on USB 3 delivers
+  60.0 fps of raw 1080p, and `--vo=dmabuf-wayland` passes each frame to KWin with no JPEG
+  encode in the card, no decode, and no GPU render pass in mpv. In 25 s runs at 1080p60:
+  frame age (capture timestamp to on screen) 16.9 ms median, 20 ms max, 1309 of 1320 frames
+  shown, 8% of one CPU core. The old path (MJPEG decoded on the CPU, `--vo=gpu-next`) kept
+  falling behind: 30–40 fps shown and frames 0.9–1.6 s old. `gpu-next` can't take YUYV
+  without a CPU conversion (`yuyv422 -> yuv422p`, 43% CPU), so `--hud` and `ps5-fg`, which need
+  Vulkan layers, still use MJPEG and `gpu-next`.
 - **`ps5` (default):** each frame is shown as soon as it's decoded. Lowest lag, with about
   ±5 ms of jitter between frames.
 - **`ps5 --untimed=no`:** frames are scheduled from the card's timestamps, ±0.1–0.4 ms

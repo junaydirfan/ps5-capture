@@ -18,9 +18,14 @@ function ps5 --description 'Console capture card in mpv with low latency + audio
     test -n "$gpu"; and set -a extra --vulkan-device=$gpu
     test -n "$PS5_SCREEN"; and set -a extra --fs-screen-name=$PS5_SCREEN
 
+    # Vulkan layers (lsfg-vk in ps5-fg, MangoHud in --hud) need mpv's gpu-next output
+    set -l vulkan
+    set -q LSFGVK_ENV; and set vulkan 1
+
     # --hud: MangoHud as an explicit layer sits below lsfg-vk, so it counts generated frames too
     if contains -- --hud $argv
         set argv (string match -v -- --hud $argv)
+        set vulkan 1
         set -fx VK_INSTANCE_LAYERS VK_LAYER_MANGOHUD_overlay_x86_64
         set -q MANGOHUD_CONFIG; or set -fx MANGOHUD_CONFIG fps,frametime,frame_timing
     end
@@ -75,12 +80,24 @@ function ps5 --description 'Console capture card in mpv with low latency + audio
         echo "ps5: no audio source matching '$PS5_CARD', continuing without audio" >&2
     end
 
+    # Default: raw YUYV handed straight to the compositor (dmabuf-wayland). No JPEG encode in the card,
+    # no decode, no GPU render pass: measured 17 ms frame age at 8% CPU, while gpu-next kept falling
+    # ~1 s behind. gpu-next can't take YUYV without a CPU conversion, so the Vulkan path keeps MJPEG.
+    # USB 2 cards can't do 1080p60 YUYV: `set -Ux PS5_FORMAT mjpeg`.
+    set -l fmt yuyv422
+    set -l vo --vo=dmabuf-wayland
+    if test -n "$vulkan"
+        set fmt mjpeg
+        set vo --vo=gpu-next --gpu-api=vulkan --swapchain-depth=1
+    end
+    set -q PS5_FORMAT; and set fmt $PS5_FORMAT
+
     # untimed = show each frame as soon as decoded (lowest lag). `ps5 --untimed=no` = even cadence for +1 frame of lag
     mpv av://v4l2:$vid[1] --profile=low-latency --untimed --demuxer-readahead-secs=0 --cache=no \
-        --demuxer-lavf-o=video_size=$size,framerate=$fps,input_format=mjpeg,fflags=+nobuffer \
+        --demuxer-lavf-o=video_size=$size,framerate=$fps,input_format=$fmt,fflags=+nobuffer \
         --demuxer-lavf-probesize=32 --demuxer-lavf-analyzeduration=0 \
         --video-latency-hacks=yes --interpolation=no \
-        --vo=gpu-next --gpu-api=vulkan --hwdec=no --swapchain-depth=1 --fs $extra $argv
+        $vo --hwdec=no --fs $extra $argv
     test -n "$lp"; and kill $lp 2>/dev/null
     test -n "$mod"; and pactl unload-module $mod
 end
