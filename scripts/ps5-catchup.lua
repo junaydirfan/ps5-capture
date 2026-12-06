@@ -3,7 +3,9 @@
 -- being shown get older than max_age, drop mpv's buffered frames and jump to the newest one.
 -- Needs ts=abs (wall-clock frame timestamps) and demuxer readahead, so the backlog sits in mpv
 -- (where it can be dropped) instead of the capture card's kernel queue.
-local max_age = 0.1
+-- 35 ms, about one real frame at 30 fps: at 100 ms a backlog under the limit was never drained
+-- (ps5-fg median frame age 67 ms -> 17 ms, at ~1 catch-up every 7 s)
+local max_age = 0.035
 local f = io.popen("date +%s.%N"); local off = tonumber(f:read("*l")) - mp.get_time(); f:close()
 local late, last = 0, 0
 mp.observe_property("time-pos", "number", function(_, pos)

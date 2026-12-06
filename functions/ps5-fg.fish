@@ -26,7 +26,7 @@ function ps5-fg --description 'ps5 with lsfg-vk frame generation for 30 fps game
         test "$profile_back" != performance; and powerprofilesctl set performance; or set profile_back
     end
     # --nr: DLSS 5 neural rendering (DLSS5VKLayer) on the real 30 fps frames. Its layer already sits
-    # above lsfg-vk, so frame gen interpolates the enhanced frames. ~10 ms per frame on a 4080 Laptop
+    # above lsfg-vk, so frame gen interpolates the enhanced frames. ~8 ms per frame on a 4080 Laptop
     set -l nr_stop
     if contains -- --nr $argv
         set argv (string match -v -- --nr $argv)

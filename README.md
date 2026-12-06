@@ -15,7 +15,7 @@ capture card, a PS5 at 1080p, and a hybrid Intel + RTX 4080 laptop.
 | `ps5 --hud` / `ps5-hud` | Same, with a MangoHud FPS/frametime overlay |
 | `ps5-fg` | Frame generation with lsfg-vk for 30 fps games, evenly paced: picks 30 × N = your refresh rate (2× at 60 Hz, 8× at 240 Hz). While it runs, switches `PS5_SCREEN` to the capture size at the same refresh and the power profile to performance (both restored on `q`). Very smooth, ~30 ms more lag than `ps5` |
 | `ps5-fg --hud` | Frame gen with an overlay that shows the real (generated) FPS |
-| `ps5-fg --nr` | Also runs DLSS 5 neural rendering on the real frames before frame gen, via [DLSS5VKLayer](https://github.com/bmitch87/DLSS5VKLayer) (needs its helper and `nvngx_dlssnr.dll`). About 10 ms more lag on an RTX 4080 Laptop |
+| `ps5-fg --nr` | Also runs DLSS 5 neural rendering on the real frames before frame gen, via [DLSS5VKLayer](https://github.com/bmitch87/DLSS5VKLayer) (needs its helper and `nvngx_dlssnr.dll`). The model takes ~8 ms per frame on an RTX 4080 Laptop; frame age stays ~20 ms median |
 | `ps5 --untimed=no` | Perfectly even frame pacing, for up to one extra frame of lag |
 | `ps5 --discord` | Also creates a `ps5-mic` virtual mic (your mic + game audio) for Discord |
 
@@ -156,9 +156,11 @@ logs and `v4l2-ctl`. Treat them as a guide.
   present faster than frames arrive, so the ~0.5 s of frames that pile up while it starts
   never drained. Measured frame age: 600 ms and growing (it felt like a second). Plain `ps5`
   drains it in ~3 s and sits at ~21 ms. `scripts/ps5-catchup.lua` drops mpv's buffered frames
-  whenever the shown frame is over 100 ms old. That needs wall-clock frame timestamps
+  whenever the shown frame is over 35 ms old. That needs wall-clock frame timestamps
   (`ts=abs`) and demuxer readahead, so the backlog sits in mpv, not the card's kernel queue.
-  `ps5-fg` frame age after the fix: median 49 ms, max 75 ms. `LSFGVK_OVERRIDE_PRESENT_MODE=mailbox`
+  With a 100 ms limit, a backlog under it never drained (frame age median 42–67 ms, p90 ~90 ms).
+  At 35 ms: `ps5-fg` median 17 ms (p90 26, max 38) with 3 catch-ups in 20 s; `ps5-fg --nr`
+  median 20 ms (p90 32, max 46) with 6. `LSFGVK_OVERRIDE_PRESENT_MODE=mailbox`
   and `LSFGVK_PACING_MODE=none` didn't help (none was worse), and 7× froze lsfg-vk at start.
 - **Hybrid laptops heat-soak at 240 fps.** On the iGPU-wired panel at 2560×1600, after ~1 min
   real frames fell from 30/s to 8/s (lag 200–350 ms) with the CPU at 97 °C and the dGPU
