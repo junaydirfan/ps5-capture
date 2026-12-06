@@ -15,6 +15,7 @@ capture card, a PS5 at 1080p, and a hybrid Intel + RTX 4080 laptop.
 | `ps5 --hud` / `ps5-hud` | Same, with a MangoHud FPS/frametime overlay |
 | `ps5-fg` | Frame generation with lsfg-vk for 30 fps games, evenly paced: picks 30 × N = your refresh rate (2× at 60 Hz, 8× at 240 Hz). While it runs, switches `PS5_SCREEN` to the capture size at the same refresh and the power profile to performance (both restored on `q`). Very smooth, ~30 ms more lag than `ps5` |
 | `ps5-fg --hud` | Frame gen with an overlay that shows the real (generated) FPS |
+| `ps5-fg --nr` | Also runs DLSS 5 neural rendering on the real frames before frame gen, via [DLSS5VKLayer](https://github.com/bmitch87/DLSS5VKLayer) (needs its helper and `nvngx_dlssnr.dll`). About 10 ms more lag on an RTX 4080 Laptop |
 | `ps5 --untimed=no` | Perfectly even frame pacing, for up to one extra frame of lag |
 | `ps5 --discord` | Also creates a `ps5-mic` virtual mic (your mic + game audio) for Discord |
 

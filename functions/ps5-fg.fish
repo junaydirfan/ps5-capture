@@ -25,9 +25,23 @@ function ps5-fg --description 'ps5 with lsfg-vk frame generation for 30 fps game
         set profile_back (powerprofilesctl get)
         test "$profile_back" != performance; and powerprofilesctl set performance; or set profile_back
     end
+    # --nr: DLSS 5 neural rendering (DLSS5VKLayer) on the real 30 fps frames. Its layer already sits
+    # above lsfg-vk, so frame gen interpolates the enhanced frames. ~10 ms per frame on a 4080 Laptop
+    set -l nr_stop
+    if contains -- --nr $argv
+        set argv (string match -v -- --nr $argv)
+        if not command -q dlssnr-helper
+            echo 'ps5-fg: --nr needs DLSS5VKLayer (dlssnr-helper not found)' >&2
+            return 1
+        end
+        pgrep -f '[d]lssnr_helper.exe' >/dev/null; or set nr_stop 'dlssnr-helper stop'
+        dlssnr-helper start >/dev/null; or return 1
+        set -fx VKLayer_DLSS5 1
+    end
     # put the screen mode and profile back once mpv is gone, even if this function is cut short
     # (Ctrl+C, closed terminal): a detached watcher, since the end of the function may never run
     set -l restore
+    test -n "$nr_stop"; and set -a restore $nr_stop
     test -n "$profile_back"; and set -a restore "powerprofilesctl set $profile_back"
     test -n "$mode_back"; and set -a restore "kscreen-doctor output.$PS5_SCREEN.mode.$mode_back"
     if set -q restore[1]
